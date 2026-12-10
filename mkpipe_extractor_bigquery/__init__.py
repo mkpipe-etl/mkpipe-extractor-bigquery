@@ -49,6 +49,11 @@ class BigQueryExtractor(BaseExtractor, variant='bigquery'):
         """BigQuery TIMESTAMP is UTC; DATETIME users set iterate_column_tz='naive'."""
         return table.iterate_column_type == 'datetime'
 
+
+    def watermark_literal(self, value, table, spark=None):
+        if value.endswith('+00'):
+            return f"TIMESTAMP('{value}')"
+        return f"'{value}'"
     def extract(
         self, table: TableConfig, spark, last_point: Optional[str] = None
     ) -> ExtractResult:
@@ -111,19 +116,20 @@ class BigQueryExtractor(BaseExtractor, variant='bigquery'):
             and table.iterate_column
         ):
             last_point = self.normalize_watermark(last_point, table, spark)
+            lp_literal = self.watermark_literal(last_point, table, spark)
             if is_multi:
                 or_parts = []
                 for col in columns:
                     if table.iterate_column_type == 'int':
                         or_parts.append(f'{col} >= {last_point}')
                     else:
-                        or_parts.append(f"{col} >= '{last_point}'")
+                        or_parts.append(f'{col} >= {lp_literal}')
                 filter_expr = ' OR '.join(or_parts)
             else:
                 if table.iterate_column_type == 'int':
                     filter_expr = f"{columns[0]} >= {last_point}"
                 else:
-                    filter_expr = f"{columns[0]} >= '{last_point}'"
+                    filter_expr = f"{columns[0]} >= {lp_literal}"
             reader = reader.option('filter', filter_expr)
             write_mode = 'append'
         else:

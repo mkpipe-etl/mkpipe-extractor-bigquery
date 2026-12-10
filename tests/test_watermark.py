@@ -56,7 +56,7 @@ def test_incremental_watermark_and_single_read():
     result = _extractor().extract(_table(), spark, last_point='2025-12-31')
     filter_opt = reader.option.call_args_list[-1].args[1]
     assert '_mk_m0' not in str(filter_opt)
-    assert "updated_at >= '2025-12-31 00:00:00.000000+00'" in filter_opt
+    assert "updated_at >= TIMESTAMP('2025-12-31 00:00:00.000000+00')" in filter_opt
     assert result.write_mode == 'append'
     assert result.last_point_value == '2026-01-02'
     assert result.df is not None
