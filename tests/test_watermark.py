@@ -8,7 +8,8 @@ from mkpipe_extractor_bigquery import BigQueryExtractor
 @pytest.fixture(autouse=True)
 def _no_spark_functions():
     """pyspark.sql.functions needs an active session; stub out the ones we use."""
-    with patch('pyspark.sql.functions.max', side_effect=lambda c: MagicMock(name=f'max({c})')):
+    with patch('pyspark.sql.functions.max', side_effect=lambda c: MagicMock(name=f'max({c})')), \
+         patch('pyspark.sql.functions.unix_micros', side_effect=lambda c: MagicMock(name=f'unix_micros({c})')):
         yield
 
 
@@ -78,10 +79,8 @@ def test_empty_first_run_returns_df():
     assert result.last_point_value is None
 
 
-def test_datetime_watermark_is_utc_with_offset():
-    from datetime import datetime
-
-    spark, _ = _spark({'_mk_m0': datetime(2026, 1, 1), '_mk_m1': datetime(2026, 1, 2)})
+def test_epoch_watermark_is_utc_with_offset():
+    spark, _ = _spark({'_mk_m0': 1767225600000000, '_mk_m1': 1767312000000000})
     result = _extractor().extract(_table(), spark, last_point=None)
 
     assert result.last_point_value == '2026-01-02 00:00:00.000000+00'

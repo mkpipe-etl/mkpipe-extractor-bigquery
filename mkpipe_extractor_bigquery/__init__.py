@@ -145,9 +145,16 @@ class BigQueryExtractor(BaseExtractor, variant='bigquery'):
             # all max values come back as None.
             from pyspark.sql import functions as F
 
-            row = df.agg(
-                *[F.max(c).alias(f'_mk_m{i}') for i, c in enumerate(columns)]
-            ).first()
+            tz_aware = self.resolve_tz_aware(table, spark)
+            max_exprs = [
+                (
+                    F.max(F.unix_micros(c)).alias(f'_mk_m{i}')
+                    if tz_aware
+                    else F.max(c).alias(f'_mk_m{i}')
+                )
+                for i, c in enumerate(columns)
+            ]
+            row = df.agg(*max_exprs).first()
             values = [row[f'_mk_m{i}'] for i in range(len(columns))]
             values = [v for v in values if v is not None]
             if not values:
