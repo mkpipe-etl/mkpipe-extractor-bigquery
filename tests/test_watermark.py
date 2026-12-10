@@ -56,7 +56,7 @@ def test_incremental_watermark_and_single_read():
     result = _extractor().extract(_table(), spark, last_point='2025-12-31')
     filter_opt = reader.option.call_args_list[-1].args[1]
     assert '_mk_m0' not in str(filter_opt)
-    assert "updated_at >= '2025-12-31'" in filter_opt
+    assert "updated_at >= '2025-12-31 00:00:00.000000+00'" in filter_opt
     assert result.write_mode == 'append'
     assert result.last_point_value == '2026-01-02'
     assert result.df is not None
@@ -76,3 +76,12 @@ def test_empty_first_run_returns_df():
     assert result.df is not None
     assert result.write_mode == 'overwrite'
     assert result.last_point_value is None
+
+
+def test_datetime_watermark_is_utc_with_offset():
+    from datetime import datetime
+
+    spark, _ = _spark({'_mk_m0': datetime(2026, 1, 1), '_mk_m1': datetime(2026, 1, 2)})
+    result = _extractor().extract(_table(), spark, last_point=None)
+
+    assert result.last_point_value == '2026-01-02 00:00:00.000000+00'

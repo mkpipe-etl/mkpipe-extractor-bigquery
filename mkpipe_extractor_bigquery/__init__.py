@@ -45,6 +45,10 @@ class BigQueryExtractor(BaseExtractor, variant='bigquery'):
 
         return self.project
 
+    def detect_tz_aware(self, table, spark):
+        """BigQuery TIMESTAMP is UTC; DATETIME users set iterate_column_tz='naive'."""
+        return table.iterate_column_type == 'datetime'
+
     def extract(
         self, table: TableConfig, spark, last_point: Optional[str] = None
     ) -> ExtractResult:
@@ -106,6 +110,7 @@ class BigQueryExtractor(BaseExtractor, variant='bigquery'):
             and last_point
             and table.iterate_column
         ):
+            last_point = self.normalize_watermark(last_point, table, spark)
             if is_multi:
                 or_parts = []
                 for col in columns:
@@ -145,7 +150,7 @@ class BigQueryExtractor(BaseExtractor, variant='bigquery'):
                     return ExtractResult(df=df, write_mode=write_mode)
                 logger.info({'table': table.target_name, 'status': 'no_new_data'})
                 return ExtractResult(df=None, write_mode=write_mode)
-            last_point_value = str(max(values))
+            last_point_value = self.format_watermark(max(values), table, spark)
         else:
             if not df.take(1):
                 logger.info({'table': table.target_name, 'status': 'empty_source_initial_load'})
